@@ -1,0 +1,13 @@
+#pragma once
+
+#include "tusb.h"
+
+// ID for the report
+enum {
+    REPORT_ID_KEYBOARD = 1,
+    REPORT_ID_MOUSE,
+    REPORT_ID_CONSUMER_CONTROL,
+    REPORT_ID_GAMEPAD,
+    REPORT_ID_COUNT
+};
+
