@@ -1,4 +1,5 @@
 idf_component_register(SRCS "main.c"
                     INCLUDE_DIRS "."
-                    REQUIRES esp_wifi nvs_flash esp_now led_strip)
+                    REQUIRES driver esp_wifi nvs_flash esp_netif espressif__led_strip)
+
 
