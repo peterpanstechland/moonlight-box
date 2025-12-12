@@ -1,13 +1,14 @@
 # ESP-IDF
-/build/
-/sdkconfig
-/sdkconfig.old
-/managed_components/
-/dependencies.lock
+**/build/
+**/sdkconfig
+**/sdkconfig.old
+**/managed_components/
+**/dependencies.lock
 
 # IDE
-.vscode/
-.idea/
+**/.vscode/
+**/.idea/
+**/.cursor/
 *.swp
 *.swo
 .DS_Store
@@ -18,6 +19,13 @@
 *.bin
 *.map
 *.hex
-bootloader/
-partition_table/
+**/bootloader/
+**/partition_table/
+
+# Python
+__pycache__/
+*.pyc
+.env
+venv/
+
 
