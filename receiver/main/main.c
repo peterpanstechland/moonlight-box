@@ -8,11 +8,15 @@
 #include "nvs_flash.h"
 #include "esp_mac.h"
 #include "esp_netif.h"
+#include "driver/gpio.h"
 #include "tinyusb.h"
 #include "class/hid/hid_device.h"
 #include "usb_descriptors.h"
 
 static const char *TAG = "receiver";
+
+// XIAO ESP32S3 Onboard LED (Active Low - LOW = ON, HIGH = OFF)
+#define ONBOARD_LED_GPIO    GPIO_NUM_21
 
 // ESP-NOW Data Structure
 typedef struct {
@@ -24,10 +28,47 @@ enum {
     CMD_PLAY = 1
 };
 
+static volatile bool espnow_connected = false;
+static volatile bool led_blink_state = false;
+
+void init_onboard_led() {
+    gpio_config_t io_conf = {};
+    io_conf.intr_type = GPIO_INTR_DISABLE;
+    io_conf.mode = GPIO_MODE_OUTPUT;
+    io_conf.pin_bit_mask = (1ULL << ONBOARD_LED_GPIO);
+    io_conf.pull_down_en = 0;
+    io_conf.pull_up_en = 0;
+    gpio_config(&io_conf);
+    gpio_set_level(ONBOARD_LED_GPIO, 1); // LED off initially (active low)
+}
+
+void set_onboard_led(bool on) {
+    gpio_set_level(ONBOARD_LED_GPIO, on ? 0 : 1); // Active low
+}
+
+// LED blink task for status indication
+void led_status_task(void *pvParameter) {
+    while (1) {
+        if (espnow_connected) {
+            // Solid ON when connected
+            set_onboard_led(true);
+            vTaskDelay(pdMS_TO_TICKS(500));
+        } else {
+            // Blink when waiting for connection
+            led_blink_state = !led_blink_state;
+            set_onboard_led(led_blink_state);
+            vTaskDelay(pdMS_TO_TICKS(200));
+        }
+    }
+}
+
 // Callback when data is received
 void OnDataRecv(const esp_now_recv_info_t *esp_now_info, const uint8_t *data, int data_len) {
+    // Mark as connected when we receive any data
+    espnow_connected = true;
+    
     if (data_len != sizeof(moonlightbox_data_t)) {
-        ESP_LOGE(TAG, "Invalid data length received");
+        ESP_LOGE(TAG, "Invalid data length received: %d", data_len);
         return;
     }
 
@@ -52,12 +93,16 @@ void OnDataRecv(const esp_now_recv_info_t *esp_now_info, const uint8_t *data, in
         if (key_code != 0) {
             // Send HID consumer control report (key press)
             tud_hid_report(REPORT_ID_CONSUMER_CONTROL, &key_code, sizeof(key_code));
+            ESP_LOGI(TAG, "HID Report sent: 0x%04X", key_code);
             // Short delay to register key press
             vTaskDelay(pdMS_TO_TICKS(50));
             // Release key
             uint16_t release = 0;
             tud_hid_report(REPORT_ID_CONSUMER_CONTROL, &release, sizeof(release));
+            ESP_LOGI(TAG, "HID Report released");
         }
+    } else {
+        ESP_LOGW(TAG, "USB not mounted, cannot send HID report");
     }
 }
 
@@ -107,6 +152,9 @@ void app_main(void) {
     }
     ESP_ERROR_CHECK(ret);
 
+    // Initialize Onboard LED
+    init_onboard_led();
+
     // Initialize WiFi
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
@@ -120,7 +168,12 @@ void app_main(void) {
     ESP_ERROR_CHECK(esp_now_init());
     ESP_ERROR_CHECK(esp_now_register_recv_cb(OnDataRecv));
 
+    // Start LED status task
+    xTaskCreate(led_status_task, "led_status", 2048, NULL, 5, NULL);
+
     ESP_LOGI(TAG, "Receiver Initialized");
+    ESP_LOGI(TAG, "Onboard LED: Blinking = Waiting, Solid = Connected");
+    
     uint8_t mac[6];
     esp_wifi_get_mac(WIFI_IF_STA, mac);
     ESP_LOGI(TAG, "MAC Address: %02x:%02x:%02x:%02x:%02x:%02x", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);

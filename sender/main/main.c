@@ -18,8 +18,11 @@ static const char *TAG = "sender";
 #define HALL_SENSOR_GPIO    GPIO_NUM_2
 #define HALL_DETECT_LEVEL   0 // 0 if sensor pulls low on detection
 
-// Logic: Open = Magnet Detected (Level 0)
-//        Closed = No Magnet (Level 1)
+// XIAO ESP32S3 Onboard LED (Active Low - LOW = ON, HIGH = OFF)
+#define ONBOARD_LED_GPIO    GPIO_NUM_21
+
+// 逻辑: 关闭 = 检测到磁铁 (Level 0) -> 盖子放下，磁铁靠近传感器 -> 暂停
+//       打开 = 没有磁铁 (Level 1) -> 盖子抬起，磁铁远离传感器 -> 播放
 
 typedef struct {
     uint8_t command; // 0: PAUSE, 1: PLAY
@@ -32,6 +35,49 @@ enum {
 
 static led_strip_handle_t led_strip;
 static uint8_t current_state = 0xFF; // Invalid initial state
+static volatile bool espnow_connected = false;
+static volatile bool led_blink_state = false;
+
+// ESP-NOW send callback
+void OnDataSent(const uint8_t *mac_addr, esp_now_send_status_t status) {
+    if (status == ESP_NOW_SEND_SUCCESS) {
+        espnow_connected = true;
+        ESP_LOGI(TAG, "ESP-NOW Send Success");
+    } else {
+        ESP_LOGW(TAG, "ESP-NOW Send Failed");
+    }
+}
+
+void init_onboard_led() {
+    gpio_config_t io_conf = {};
+    io_conf.intr_type = GPIO_INTR_DISABLE;
+    io_conf.mode = GPIO_MODE_OUTPUT;
+    io_conf.pin_bit_mask = (1ULL << ONBOARD_LED_GPIO);
+    io_conf.pull_down_en = 0;
+    io_conf.pull_up_en = 0;
+    gpio_config(&io_conf);
+    gpio_set_level(ONBOARD_LED_GPIO, 1); // LED off initially (active low)
+}
+
+void set_onboard_led(bool on) {
+    gpio_set_level(ONBOARD_LED_GPIO, on ? 0 : 1); // Active low
+}
+
+// LED blink task for status indication
+void led_status_task(void *pvParameter) {
+    while (1) {
+        if (espnow_connected) {
+            // Solid ON when connected
+            set_onboard_led(true);
+            vTaskDelay(pdMS_TO_TICKS(500));
+        } else {
+            // Blink when waiting for connection
+            led_blink_state = !led_blink_state;
+            set_onboard_led(led_blink_state);
+            vTaskDelay(pdMS_TO_TICKS(200));
+        }
+    }
+}
 
 void init_led_strip() {
     led_strip_config_t strip_config = {
@@ -57,25 +103,6 @@ void send_command(uint8_t cmd) {
     }
 }
 
-void led_animation_task(void *pvParameter) {
-    bool is_open = false;
-    while (1) {
-        // Check global state (or receive notification)
-        // For simplicity, we check the static variable or receive signal
-        // Here we just handle the animation logic based on state
-        
-        // Actually, we can run the animation logic directly in the main loop or here.
-        // Let's control LEDs from the main loop state change for simplicity, 
-        // or use this task for dynamic effects.
-        
-        // If we want "lighting up one by one", it's a blocking sequence or stateful.
-        // Let's do it in the main loop on state change for now to avoid complexity,
-        // unless we want non-blocking.
-        
-        vTaskDelay(pdMS_TO_TICKS(100));
-    }
-}
-
 // Helper to run animation
 void run_open_animation() {
     ESP_LOGI(TAG, "Running Open Animation");
@@ -91,6 +118,7 @@ void run_open_animation() {
 void run_close_animation() {
     ESP_LOGI(TAG, "Running Close Animation");
     led_strip_clear(led_strip);
+    led_strip_refresh(led_strip);
 }
 
 void app_main(void) {
@@ -102,7 +130,10 @@ void app_main(void) {
     }
     ESP_ERROR_CHECK(ret);
 
-    // Init GPIO
+    // Init Onboard LED
+    init_onboard_led();
+    
+    // Init Hall Sensor GPIO
     gpio_config_t io_conf = {};
     io_conf.intr_type = GPIO_INTR_DISABLE;
     io_conf.mode = GPIO_MODE_INPUT;
@@ -125,6 +156,7 @@ void app_main(void) {
 
     // Init ESP-NOW
     ESP_ERROR_CHECK(esp_now_init());
+    ESP_ERROR_CHECK(esp_now_register_send_cb(OnDataSent));
     
     // Register Peer (Broadcast)
     esp_now_peer_info_t peerInfo = {};
@@ -135,34 +167,36 @@ void app_main(void) {
     
     ESP_ERROR_CHECK(esp_now_add_peer(&peerInfo));
 
-    ESP_LOGI(TAG, "Sender Initialized");
+    // Start LED status task
+    xTaskCreate(led_status_task, "led_status", 2048, NULL, 5, NULL);
 
-    int last_level = -1;
+    ESP_LOGI(TAG, "Sender Initialized");
+    ESP_LOGI(TAG, "Onboard LED: Blinking = Waiting, Solid = Connected");
 
     while (1) {
         int level = gpio_get_level(HALL_SENSOR_GPIO);
         
-        // Logic: Level == HALL_DETECT_LEVEL (0) -> Magnet -> OPEN
-        //        Level != HALL_DETECT_LEVEL (1) -> No Magnet -> CLOSED
+        // Logic: Level == HALL_DETECT_LEVEL (0) -> Magnet -> CLOSED (lid down)
+        //        Level != HALL_DETECT_LEVEL (1) -> No Magnet -> OPEN (lid up)
         
-        uint8_t new_state = (level == HALL_DETECT_LEVEL) ? 1 : 0; // 1=Open, 0=Closed
+        uint8_t new_state = (level == HALL_DETECT_LEVEL) ? 0 : 1; // 0=Closed, 1=Open
 
         if (new_state != current_state) {
             vTaskDelay(pdMS_TO_TICKS(50)); // Debounce
             int level_check = gpio_get_level(HALL_SENSOR_GPIO);
-            uint8_t state_check = (level_check == HALL_DETECT_LEVEL) ? 1 : 0;
+            uint8_t state_check = (level_check == HALL_DETECT_LEVEL) ? 0 : 1;
 
             if (state_check == new_state) {
                 current_state = new_state;
                 
                 if (current_state == 1) {
-                    // Box Opened
-                    ESP_LOGI(TAG, "State: OPEN (Magnet Detected)");
+                    // Box Opened (no magnet = lid lifted)
+                    ESP_LOGI(TAG, "State: OPEN (No Magnet - Lid Up)");
                     send_command(CMD_PLAY);
                     run_open_animation();
                 } else {
-                    // Box Closed
-                    ESP_LOGI(TAG, "State: CLOSED (No Magnet)");
+                    // Box Closed (magnet detected = lid down)
+                    ESP_LOGI(TAG, "State: CLOSED (Magnet Detected - Lid Down)");
                     send_command(CMD_PAUSE);
                     run_close_animation();
                 }
@@ -172,5 +206,3 @@ void app_main(void) {
         vTaskDelay(pdMS_TO_TICKS(100));
     }
 }
-
-
