@@ -18,6 +18,13 @@ static const char *TAG = "sender";
 #define HALL_SENSOR_GPIO    GPIO_NUM_2
 #define HALL_DETECT_LEVEL   0 // 0 if sensor pulls low on detection
 
+// ============================================
+// P2P Mode: Receiver MAC Address
+// 从 Receiver 串口日志获取 MAC 地址并填入此处
+// 例如: MAC Address: 34:85:18:ab:cd:ef
+// ============================================
+static uint8_t receiver_mac[6] = {0x34, 0x85, 0x18, 0x00, 0x00, 0x00};  // TODO: 修改为实际 MAC
+
 // XIAO ESP32S3 Onboard LED
 // Standard XIAO ESP32S3: GPIO21 (Yellow LED, Active Low)
 // Some boards may use different pins
@@ -42,8 +49,8 @@ static uint8_t current_state = 0xFF; // Invalid initial state
 static volatile bool espnow_connected = false;
 static volatile bool led_blink_state = false;
 
-// ESP-NOW send callback
-void OnDataSent(const uint8_t *mac_addr, esp_now_send_status_t status) {
+// ESP-NOW send callback (ESP-IDF v5.5+ uses wifi_tx_info_t)
+void OnDataSent(const wifi_tx_info_t *tx_info, esp_now_send_status_t status) {
     if (status == ESP_NOW_SEND_SUCCESS) {
         espnow_connected = true;
         ESP_LOGI(TAG, "ESP-NOW Send Success");
@@ -98,10 +105,10 @@ void init_led_strip() {
 void send_command(uint8_t cmd) {
     moonlightbox_data_t data;
     data.command = cmd;
-    uint8_t broadcast_mac[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
-    esp_err_t result = esp_now_send(broadcast_mac, (uint8_t *)&data, sizeof(data));
+    // P2P 单播模式：发送到指定的 Receiver MAC 地址
+    esp_err_t result = esp_now_send(receiver_mac, (uint8_t *)&data, sizeof(data));
     if (result == ESP_OK) {
-        ESP_LOGI(TAG, "Sent command: %d", cmd);
+        ESP_LOGI(TAG, "Sent command: %d to receiver", cmd);
     } else {
         ESP_LOGE(TAG, "Send error: %d", result);
     }
@@ -170,14 +177,18 @@ void app_main(void) {
     ESP_ERROR_CHECK(esp_now_init());
     ESP_ERROR_CHECK(esp_now_register_send_cb(OnDataSent));
     
-    // Register Peer (Broadcast)
+    // Register Peer (P2P 单播模式)
     esp_now_peer_info_t peerInfo = {};
     memset(&peerInfo, 0, sizeof(peerInfo));
-    for (int i = 0; i < 6; ++i) peerInfo.peer_addr[i] = 0xFF;
+    memcpy(peerInfo.peer_addr, receiver_mac, 6);  // 使用指定的 Receiver MAC
     peerInfo.channel = 0;
     peerInfo.encrypt = false;
     
     ESP_ERROR_CHECK(esp_now_add_peer(&peerInfo));
+    
+    ESP_LOGI(TAG, "P2P Mode - Target: %02x:%02x:%02x:%02x:%02x:%02x",
+             receiver_mac[0], receiver_mac[1], receiver_mac[2],
+             receiver_mac[3], receiver_mac[4], receiver_mac[5]);
 
     // Start LED status task
     xTaskCreate(led_status_task, "led_status", 2048, NULL, 5, NULL);
