@@ -18,8 +18,12 @@ static const char *TAG = "sender";
 #define HALL_SENSOR_GPIO    GPIO_NUM_2
 #define HALL_DETECT_LEVEL   0 // 0 if sensor pulls low on detection
 
-// XIAO ESP32S3 Onboard LED (Active Low - LOW = ON, HIGH = OFF)
+// XIAO ESP32S3 Onboard LED
+// Standard XIAO ESP32S3: GPIO21 (Yellow LED, Active Low)
+// Some boards may use different pins
 #define ONBOARD_LED_GPIO    GPIO_NUM_21
+
+// Alternative: Try GPIO48 if GPIO21 doesn't work (some boards have RGB LED on GPIO48)
 
 // 逻辑: 关闭 = 检测到磁铁 (Level 0) -> 盖子放下，磁铁靠近传感器 -> 暂停
 //       打开 = 没有磁铁 (Level 1) -> 盖子抬起，磁铁远离传感器 -> 播放
@@ -132,6 +136,14 @@ void app_main(void) {
 
     // Init Onboard LED
     init_onboard_led();
+    
+    // LED startup test - blink 3 times quickly to confirm LED is working
+    for (int i = 0; i < 3; i++) {
+        set_onboard_led(true);
+        vTaskDelay(pdMS_TO_TICKS(100));
+        set_onboard_led(false);
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
     
     // Init Hall Sensor GPIO
     gpio_config_t io_conf = {};
