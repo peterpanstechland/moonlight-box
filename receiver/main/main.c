@@ -15,8 +15,12 @@
 
 static const char *TAG = "receiver";
 
-// XIAO ESP32S3 Onboard LED (Active Low - LOW = ON, HIGH = OFF)
+// XIAO ESP32S3 Onboard LED
+// Standard XIAO ESP32S3: GPIO21 (Yellow LED, Active Low)
+// Some boards may use different pins
 #define ONBOARD_LED_GPIO    GPIO_NUM_21
+
+// Alternative: Try GPIO48 if GPIO21 doesn't work (some boards have RGB LED on GPIO48)
 
 // ESP-NOW Data Structure
 typedef struct {
@@ -30,6 +34,7 @@ enum {
 
 static volatile bool espnow_connected = false;
 static volatile bool led_blink_state = false;
+static uint8_t last_command = 0xFF;  // 记录上次命令，避免重复发送相同 HID
 
 void init_onboard_led() {
     gpio_config_t io_conf = {};
@@ -81,13 +86,22 @@ void OnDataRecv(const esp_now_recv_info_t *esp_now_info, const uint8_t *data, in
             tud_remote_wakeup();
         }
 
+        // 检查是否与上次命令相同（心跳包），避免重复触发
+        if (msg->command == last_command) {
+            ESP_LOGI(TAG, "Same command as last, skipping HID (heartbeat)");
+            return;
+        }
+        last_command = msg->command;
+
         uint16_t key_code = 0;
         if (msg->command == CMD_PLAY) {
-            key_code = HID_USAGE_CONSUMER_PLAY_PAUSE; 
-            ESP_LOGI(TAG, "Sending PLAY_PAUSE");
+            // 使用明确的 PLAY 命令 (0xB0)，确保开盒 = 播放
+            key_code = 0x00B0;  // HID_USAGE_CONSUMER_PLAY
+            ESP_LOGI(TAG, "Sending PLAY (0xB0)");
         } else if (msg->command == CMD_PAUSE) {
-            key_code = HID_USAGE_CONSUMER_PLAY_PAUSE;
-            ESP_LOGI(TAG, "Sending PLAY_PAUSE (for pause)");
+            // 使用明确的 PAUSE 命令 (0xB1)，确保关盒 = 暂停
+            key_code = 0x00B1;  // HID_USAGE_CONSUMER_PAUSE
+            ESP_LOGI(TAG, "Sending PAUSE (0xB1)");
         }
 
         if (key_code != 0) {
@@ -154,6 +168,14 @@ void app_main(void) {
 
     // Initialize Onboard LED
     init_onboard_led();
+    
+    // LED startup test - blink 3 times quickly to confirm LED is working
+    for (int i = 0; i < 3; i++) {
+        set_onboard_led(true);
+        vTaskDelay(pdMS_TO_TICKS(100));
+        set_onboard_led(false);
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
 
     // Initialize WiFi
     ESP_ERROR_CHECK(esp_netif_init());

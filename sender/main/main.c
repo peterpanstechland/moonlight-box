@@ -48,13 +48,25 @@ static led_strip_handle_t led_strip;
 static uint8_t current_state = 0xFF; // Invalid initial state
 static volatile bool espnow_connected = false;
 static volatile bool led_blink_state = false;
+static volatile bool need_resync = true;  // 启动时需要同步状态
+
+// 心跳间隔配置
+#define HEARTBEAT_INTERVAL_MS   3000  // 每 3 秒发送心跳
 
 // ESP-NOW send callback (ESP-IDF v5.5+ uses wifi_tx_info_t)
 void OnDataSent(const wifi_tx_info_t *tx_info, esp_now_send_status_t status) {
     if (status == ESP_NOW_SEND_SUCCESS) {
+        if (!espnow_connected) {
+            ESP_LOGI(TAG, "ESP-NOW connected! Will resync state.");
+            need_resync = true;  // 从断连恢复，标记需要重新同步
+        }
         espnow_connected = true;
         ESP_LOGI(TAG, "ESP-NOW Send Success");
     } else {
+        if (espnow_connected) {
+            ESP_LOGW(TAG, "ESP-NOW connection lost!");
+        }
+        espnow_connected = false;
         ESP_LOGW(TAG, "ESP-NOW Send Failed");
     }
 }
@@ -195,22 +207,40 @@ void app_main(void) {
 
     ESP_LOGI(TAG, "Sender Initialized");
     ESP_LOGI(TAG, "Onboard LED: Blinking = Waiting, Solid = Connected");
+    ESP_LOGI(TAG, "Hall Sensor GPIO: %d, Detect Level: %d", HALL_SENSOR_GPIO, HALL_DETECT_LEVEL);
+    ESP_LOGI(TAG, "Heartbeat interval: %d ms", HEARTBEAT_INTERVAL_MS);
+
+    // Counters
+    int debug_counter = 0;
+    int heartbeat_counter = 0;
+    const int heartbeat_loops = HEARTBEAT_INTERVAL_MS / 100;  // 心跳间隔对应的循环次数
 
     while (1) {
         int level = gpio_get_level(HALL_SENSOR_GPIO);
+        
+        // 每隔 10 次循环（约 1 秒）打印一次当前 GPIO 电平
+        debug_counter++;
+        if (debug_counter >= 10) {
+            ESP_LOGI(TAG, "DEBUG: Hall GPIO=%d, current_state=%d, connected=%d", 
+                     level, current_state, espnow_connected);
+            debug_counter = 0;
+        }
         
         // Logic: Level == HALL_DETECT_LEVEL (0) -> Magnet -> CLOSED (lid down)
         //        Level != HALL_DETECT_LEVEL (1) -> No Magnet -> OPEN (lid up)
         
         uint8_t new_state = (level == HALL_DETECT_LEVEL) ? 0 : 1; // 0=Closed, 1=Open
 
+        // ===== 状态变化检测 =====
         if (new_state != current_state) {
+            ESP_LOGI(TAG, "State change detected: level=%d, new_state=%d, current_state=%d", level, new_state, current_state);
             vTaskDelay(pdMS_TO_TICKS(50)); // Debounce
             int level_check = gpio_get_level(HALL_SENSOR_GPIO);
             uint8_t state_check = (level_check == HALL_DETECT_LEVEL) ? 0 : 1;
 
             if (state_check == new_state) {
                 current_state = new_state;
+                need_resync = false;  // 状态已更新，清除重同步标记
                 
                 if (current_state == 1) {
                     // Box Opened (no magnet = lid lifted)
@@ -223,6 +253,23 @@ void app_main(void) {
                     send_command(CMD_PAUSE);
                     run_close_animation();
                 }
+            }
+        }
+        
+        // ===== 心跳机制：定期重发当前状态 =====
+        heartbeat_counter++;
+        if (heartbeat_counter >= heartbeat_loops) {
+            heartbeat_counter = 0;
+            
+            if (current_state != 0xFF) {
+                // 需要重同步或定期心跳
+                if (need_resync) {
+                    ESP_LOGI(TAG, "Resync: sending current state %d", current_state);
+                    need_resync = false;
+                } else {
+                    ESP_LOGD(TAG, "Heartbeat: state=%d", current_state);  // Debug 级别，减少日志
+                }
+                send_command(current_state == 1 ? CMD_PLAY : CMD_PAUSE);
             }
         }
 
