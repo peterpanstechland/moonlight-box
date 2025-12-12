@@ -23,7 +23,7 @@ static const char *TAG = "sender";
 // 从 Receiver 串口日志获取 MAC 地址并填入此处
 // 例如: MAC Address: 34:85:18:ab:cd:ef
 // ============================================
-static uint8_t receiver_mac[6] = {0x34, 0x85, 0x18, 0x00, 0x00, 0x00};  // TODO: 修改为实际 MAC
+static uint8_t receiver_mac[6] = {0xB8, 0xF8, 0x62, 0xFB, 0x83, 0x68};  // Receiver MAC
 
 // XIAO ESP32S3 Onboard LED
 // Standard XIAO ESP32S3: GPIO21 (Yellow LED, Active Low)
