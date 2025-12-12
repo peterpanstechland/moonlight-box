@@ -7,8 +7,9 @@
 #include "esp_now.h"
 #include "nvs_flash.h"
 #include "esp_mac.h"
-#include "tusb.h"
-#include "tusb_cdc_acm.h"
+#include "esp_netif.h"
+#include "tinyusb.h"
+#include "class/hid/hid_device.h"
 #include "usb_descriptors.h"
 
 static const char *TAG = "receiver";
@@ -41,54 +42,39 @@ void OnDataRecv(const esp_now_recv_info_t *esp_now_info, const uint8_t *data, in
 
         uint16_t key_code = 0;
         if (msg->command == CMD_PLAY) {
-            // Using PLAY/PAUSE toggle for simplicity as specific PLAY support varies
-            // Alternatively: HID_USAGE_CONSUMER_PLAY
             key_code = HID_USAGE_CONSUMER_PLAY_PAUSE; 
             ESP_LOGI(TAG, "Sending PLAY_PAUSE");
         } else if (msg->command == CMD_PAUSE) {
-            // Using PLAY/PAUSE toggle or STOP/PAUSE if supported
-            // HID_USAGE_CONSUMER_PAUSE
-            key_code = HID_USAGE_CONSUMER_PLAY_PAUSE; // Often just toggles
-            // If we want strict PAUSE, we might try HID_USAGE_CONSUMER_PAUSE (0xB1)
-            // But for broad compatibility, Play/Pause is the standard media key.
-            // If the user specifically asked for "Video Play or Pause" and "When closed video pause"
-            // We'll stick to Play/Pause toggle for now as we don't know the PC state.
+            key_code = HID_USAGE_CONSUMER_PLAY_PAUSE;
             ESP_LOGI(TAG, "Sending PLAY_PAUSE (for pause)");
         }
 
         if (key_code != 0) {
-            tud_hid_report(0, NULL, 0); // Send empty report first to ensure clean state? No, usually sending key then release.
-            
-            // TinyUSB HID consumer control
-            // We need to implement tusb_hid_task or call sending function
-            // Usually we send key down, then key up.
-            
-            tud_hid_consumer_report(0, key_code);
+            // Send HID consumer control report (key press)
+            tud_hid_report(REPORT_ID_CONSUMER_CONTROL, &key_code, sizeof(key_code));
             // Short delay to register key press
             vTaskDelay(pdMS_TO_TICKS(50));
-            tud_hid_consumer_report(0, 0); // Release key
+            // Release key
+            uint16_t release = 0;
+            tud_hid_report(REPORT_ID_CONSUMER_CONTROL, &release, sizeof(release));
         }
     }
 }
 
 // TinyUSB Callbacks
-// Invoked when device is mounted
 void tud_mount_cb(void) {
     ESP_LOGI(TAG, "USB Mounted");
 }
 
-// Invoked when device is unmounted
 void tud_umount_cb(void) {
     ESP_LOGI(TAG, "USB Unmounted");
 }
 
-// Invoked when usb bus suspend
 void tud_suspend_cb(bool remote_wakeup_en) {
     (void) remote_wakeup_en;
     ESP_LOGI(TAG, "USB Suspended");
 }
 
-// Invoked when usb bus resume
 void tud_resume_cb(void) {
     ESP_LOGI(TAG, "USB Resumed");
 }
@@ -134,17 +120,18 @@ void app_main(void) {
     ESP_ERROR_CHECK(esp_now_init());
     ESP_ERROR_CHECK(esp_now_register_recv_cb(OnDataRecv));
 
-    ESP_LOGI(TAG, "Receiver Initialized. MAC: ...");
+    ESP_LOGI(TAG, "Receiver Initialized");
     uint8_t mac[6];
     esp_wifi_get_mac(WIFI_IF_STA, mac);
     ESP_LOGI(TAG, "MAC Address: %02x:%02x:%02x:%02x:%02x:%02x", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 
-    // Initialize TinyUSB
+    // Initialize TinyUSB with custom HID descriptor
     const tinyusb_config_t tusb_cfg = {
-        .device_descriptor = NULL,
-        .string_descriptor = NULL,
+        .device_descriptor = &desc_device,
+        .string_descriptor = string_desc_arr,
+        .string_descriptor_count = STRING_DESC_ARR_SIZE,
         .external_phy = false,
-        .configuration_descriptor = NULL,
+        .configuration_descriptor = desc_configuration,
     };
     ESP_ERROR_CHECK(tinyusb_driver_install(&tusb_cfg));
 
@@ -154,4 +141,3 @@ void app_main(void) {
         vTaskDelay(pdMS_TO_TICKS(1000));
     }
 }
-
