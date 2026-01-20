@@ -15,6 +15,10 @@
 
 static const char *TAG = "receiver";
 
+// 固定 MAC 地址 - 所有 Receiver 使用相同的 MAC，这样任意 Transmitter 都能配对
+// 这是第一个 Receiver 的 MAC 地址：b8:f8:62:fb:83:68
+static uint8_t FIXED_RECEIVER_MAC[6] = {0xb8, 0xf8, 0x62, 0xfb, 0x83, 0x68};
+
 // XIAO ESP32S3 Onboard LED
 // Standard XIAO ESP32S3: GPIO21 (Yellow LED, Active Low)
 // Some boards may use different pins
@@ -189,6 +193,11 @@ void app_main(void) {
         set_onboard_led(false);
         vTaskDelay(pdMS_TO_TICKS(100));
     }
+
+    // 设置固定 MAC 地址（必须在 WiFi 初始化之前）
+    // 这样所有 Receiver 都用同一个 MAC，任意 Transmitter 都能配对
+    ESP_ERROR_CHECK(esp_base_mac_addr_set(FIXED_RECEIVER_MAC));
+    ESP_LOGI(TAG, "Using fixed MAC address for universal pairing");
 
     // Initialize WiFi
     ESP_ERROR_CHECK(esp_netif_init());
