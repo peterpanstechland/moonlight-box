@@ -24,12 +24,12 @@ static const char *TAG = "receiver";
 
 // ESP-NOW Data Structure
 typedef struct {
-    uint8_t command; // 0: PAUSE, 1: PLAY
+    uint8_t command; // 0: STOP (盒子关闭), 1: PLAY (盒子打开)
 } moonlightbox_data_t;
 
 enum {
-    CMD_PAUSE = 0,
-    CMD_PLAY = 1
+    CMD_STOP = 0,   // 盒子关闭 - 停止并重置
+    CMD_PLAY = 1    // 盒子打开 - 从头播放
 };
 
 static volatile bool espnow_connected = false;
@@ -93,27 +93,40 @@ void OnDataRecv(const esp_now_recv_info_t *esp_now_info, const uint8_t *data, in
         }
         last_command = msg->command;
 
-        uint16_t key_code = 0;
         if (msg->command == CMD_PLAY) {
-            // 使用明确的 PLAY 命令 (0xB0)，确保开盒 = 播放
-            key_code = 0x00B0;  // HID_USAGE_CONSUMER_PLAY
-            ESP_LOGI(TAG, "Sending PLAY (0xB0)");
-        } else if (msg->command == CMD_PAUSE) {
-            // 使用明确的 PAUSE 命令 (0xB1)，确保关盒 = 暂停
-            key_code = 0x00B1;  // HID_USAGE_CONSUMER_PAUSE
-            ESP_LOGI(TAG, "Sending PAUSE (0xB1)");
-        }
-
-        if (key_code != 0) {
-            // Send HID consumer control report (key press)
-            tud_hid_report(REPORT_ID_CONSUMER_CONTROL, &key_code, sizeof(key_code));
-            ESP_LOGI(TAG, "HID Report sent: 0x%04X", key_code);
-            // Short delay to register key press
+            // 盒子打开：先 STOP 重置，再 PLAY 从头播放
+            ESP_LOGI(TAG, "Box OPENED - Stop & Play from beginning");
+            
+            // Step 1: 发送 STOP 确保视频重置到开头
+            uint16_t stop_code = 0x00B7;  // HID_USAGE_CONSUMER_STOP
+            tud_hid_report(REPORT_ID_CONSUMER_CONTROL, &stop_code, sizeof(stop_code));
+            ESP_LOGI(TAG, "Sending STOP (0xB7)");
             vTaskDelay(pdMS_TO_TICKS(50));
-            // Release key
             uint16_t release = 0;
             tud_hid_report(REPORT_ID_CONSUMER_CONTROL, &release, sizeof(release));
-            ESP_LOGI(TAG, "HID Report released");
+            
+            // Step 2: 短暂延迟让播放器处理 STOP
+            vTaskDelay(pdMS_TO_TICKS(100));
+            
+            // Step 3: 发送 PLAY 开始播放
+            uint16_t play_code = 0x00B0;  // HID_USAGE_CONSUMER_PLAY
+            tud_hid_report(REPORT_ID_CONSUMER_CONTROL, &play_code, sizeof(play_code));
+            ESP_LOGI(TAG, "Sending PLAY (0xB0)");
+            vTaskDelay(pdMS_TO_TICKS(50));
+            tud_hid_report(REPORT_ID_CONSUMER_CONTROL, &release, sizeof(release));
+            ESP_LOGI(TAG, "Play sequence completed");
+            
+        } else if (msg->command == CMD_STOP) {
+            // 盒子关闭：发送 STOP 停止并重置
+            ESP_LOGI(TAG, "Box CLOSED - Stop and reset video");
+            
+            uint16_t stop_code = 0x00B7;  // HID_USAGE_CONSUMER_STOP
+            tud_hid_report(REPORT_ID_CONSUMER_CONTROL, &stop_code, sizeof(stop_code));
+            ESP_LOGI(TAG, "Sending STOP (0xB7)");
+            vTaskDelay(pdMS_TO_TICKS(50));
+            uint16_t release = 0;
+            tud_hid_report(REPORT_ID_CONSUMER_CONTROL, &release, sizeof(release));
+            ESP_LOGI(TAG, "Stop completed");
         }
     } else {
         ESP_LOGW(TAG, "USB not mounted, cannot send HID report");

@@ -14,7 +14,7 @@ static const char *TAG = "sender";
 
 // Config
 #define LED_STRIP_GPIO      GPIO_NUM_1
-#define LED_STRIP_NUM_LEDS  8 // Adjust as needed
+#define LED_STRIP_NUM_LEDS  18 // Adjust as needed
 #define HALL_SENSOR_GPIO    GPIO_NUM_2
 #define HALL_DETECT_LEVEL   0 // 0 if sensor pulls low on detection
 
@@ -32,8 +32,8 @@ static uint8_t receiver_mac[6] = {0xB8, 0xF8, 0x62, 0xFB, 0x83, 0x68};  // Recei
 
 // Alternative: Try GPIO48 if GPIO21 doesn't work (some boards have RGB LED on GPIO48)
 
-// 逻辑: 关闭 = 检测到磁铁 (Level 0) -> 盖子放下，磁铁靠近传感器 -> 暂停
-//       打开 = 没有磁铁 (Level 1) -> 盖子抬起，磁铁远离传感器 -> 播放
+// 逻辑: 开启 = 检测到磁铁 (Level 0) -> 磁铁靠近 -> 播放/亮灯
+//       关闭 = 没有磁铁 (Level 1) -> 磁铁远离 -> 暂停/灭灯
 
 typedef struct {
     uint8_t command; // 0: PAUSE, 1: PLAY
@@ -130,9 +130,19 @@ void send_command(uint8_t cmd) {
 void run_open_animation() {
     ESP_LOGI(TAG, "Running Open Animation");
     led_strip_clear(led_strip);
-    for (int i = 0; i < LED_STRIP_NUM_LEDS; i++) {
-        // Set color (e.g., Warm White or Blue)
-        led_strip_set_pixel(led_strip, i, 50, 50, 100); // R, G, B
+    
+    int center_left = (LED_STRIP_NUM_LEDS / 2) - 1;
+    int center_right = (LED_STRIP_NUM_LEDS / 2);
+
+    for (int i = 0; i <= center_left; i++) {
+        // Left side
+        if (center_left - i >= 0) {
+            led_strip_set_pixel(led_strip, center_left - i, 50, 50, 100); // R, G, B
+        }
+        // Right side
+        if (center_right + i < LED_STRIP_NUM_LEDS) {
+            led_strip_set_pixel(led_strip, center_right + i, 50, 50, 100); // R, G, B
+        }
         led_strip_refresh(led_strip);
         vTaskDelay(pdMS_TO_TICKS(100)); // Delay for "one by one" effect
     }
@@ -226,30 +236,30 @@ void app_main(void) {
             debug_counter = 0;
         }
         
-        // Logic: Level == HALL_DETECT_LEVEL (0) -> Magnet -> CLOSED (lid down)
-        //        Level != HALL_DETECT_LEVEL (1) -> No Magnet -> OPEN (lid up)
+        // Logic: Level == HALL_DETECT_LEVEL (0) -> Magnet -> ACTIVE/OPEN (LED ON)
+        //        Level != HALL_DETECT_LEVEL (1) -> No Magnet -> INACTIVE/CLOSED (LED OFF)
         
-        uint8_t new_state = (level == HALL_DETECT_LEVEL) ? 0 : 1; // 0=Closed, 1=Open
+        uint8_t new_state = (level == HALL_DETECT_LEVEL) ? 1 : 0; // 1=Active, 0=Inactive
 
         // ===== 状态变化检测 =====
         if (new_state != current_state) {
             ESP_LOGI(TAG, "State change detected: level=%d, new_state=%d, current_state=%d", level, new_state, current_state);
             vTaskDelay(pdMS_TO_TICKS(50)); // Debounce
             int level_check = gpio_get_level(HALL_SENSOR_GPIO);
-            uint8_t state_check = (level_check == HALL_DETECT_LEVEL) ? 0 : 1;
+            uint8_t state_check = (level_check == HALL_DETECT_LEVEL) ? 1 : 0;
 
             if (state_check == new_state) {
                 current_state = new_state;
                 need_resync = false;  // 状态已更新，清除重同步标记
                 
                 if (current_state == 1) {
-                    // Box Opened (no magnet = lid lifted)
-                    ESP_LOGI(TAG, "State: OPEN (No Magnet - Lid Up)");
+                    // Active (magnet detected)
+                    ESP_LOGI(TAG, "State: ACTIVE (Magnet Detected - LED ON)");
                     send_command(CMD_PLAY);
                     run_open_animation();
                 } else {
-                    // Box Closed (magnet detected = lid down)
-                    ESP_LOGI(TAG, "State: CLOSED (Magnet Detected - Lid Down)");
+                    // Inactive (no magnet)
+                    ESP_LOGI(TAG, "State: INACTIVE (No Magnet - LED OFF)");
                     send_command(CMD_PAUSE);
                     run_close_animation();
                 }
