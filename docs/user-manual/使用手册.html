@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>使用手册.md</title>
+<meta http-equiv="Content-type" content="text/html;charset=UTF-8">
+
+<style>
+/* https://github.com/microsoft/vscode/blob/master/extensions/markdown-language-features/media/markdown.css */
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+body {
+	font-family: var(--vscode-markdown-font-family, -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", "Ubuntu", "Droid Sans", sans-serif);
+	font-size: var(--vscode-markdown-font-size, 14px);
+	padding: 0 26px;
+	line-height: var(--vscode-markdown-line-height, 22px);
+	word-wrap: break-word;
+}
+
+#code-csp-warning {
+	position: fixed;
+	top: 0;
+	right: 0;
+	color: white;
+	margin: 16px;
+	text-align: center;
+	font-size: 12px;
+	font-family: sans-serif;
+	background-color:#444444;
+	cursor: pointer;
+	padding: 6px;
+	box-shadow: 1px 1px 1px rgba(0,0,0,.25);
+}
+
+#code-csp-warning:hover {
+	text-decoration: none;
+	background-color:#007acc;
+	box-shadow: 2px 2px 2px rgba(0,0,0,.25);
+}
+
+body.scrollBeyondLastLine {
+	margin-bottom: calc(100vh - 22px);
+}
+
+body.showEditorSelection .code-line {
+	position: relative;
+}
+
+body.showEditorSelection .code-active-line:before,
+body.showEditorSelection .code-line:hover:before {
+	content: "";
+	display: block;
+	position: absolute;
+	top: 0;
+	left: -12px;
+	height: 100%;
+}
+
+body.showEditorSelection li.code-active-line:before,
+body.showEditorSelection li.code-line:hover:before {
+	left: -30px;
+}
+
+.vscode-light.showEditorSelection .code-active-line:before {
+	border-left: 3px solid rgba(0, 0, 0, 0.15);
+}
+
+.vscode-light.showEditorSelection .code-line:hover:before {
+	border-left: 3px solid rgba(0, 0, 0, 0.40);
+}
+
+.vscode-light.showEditorSelection .code-line .code-line:hover:before {
+	border-left: none;
+}
+
+.vscode-dark.showEditorSelection .code-active-line:before {
+	border-left: 3px solid rgba(255, 255, 255, 0.4);
+}
+
+.vscode-dark.showEditorSelection .code-line:hover:before {
+	border-left: 3px solid rgba(255, 255, 255, 0.60);
+}
+
+.vscode-dark.showEditorSelection .code-line .code-line:hover:before {
+	border-left: none;
+}
+
+.vscode-high-contrast.showEditorSelection .code-active-line:before {
+	border-left: 3px solid rgba(255, 160, 0, 0.7);
+}
+
+.vscode-high-contrast.showEditorSelection .code-line:hover:before {
+	border-left: 3px solid rgba(255, 160, 0, 1);
+}
+
+.vscode-high-contrast.showEditorSelection .code-line .code-line:hover:before {
+	border-left: none;
+}
+
+img {
+	max-width: 100%;
+	max-height: 100%;
+}
+
+a {
+	text-decoration: none;
+}
+
+a:hover {
+	text-decoration: underline;
+}
+
+a:focus,
+input:focus,
+select:focus,
+textarea:focus {
+	outline: 1px solid -webkit-focus-ring-color;
+	outline-offset: -1px;
+}
+
+hr {
+	border: 0;
+	height: 2px;
+	border-bottom: 2px solid;
+}
+
+h1 {
+	padding-bottom: 0.3em;
+	line-height: 1.2;
+	border-bottom-width: 1px;
+	border-bottom-style: solid;
+}
+
+h1, h2, h3 {
+	font-weight: normal;
+}
+
+table {
+	border-collapse: collapse;
+}
+
+table > thead > tr > th {
+	text-align: left;
+	border-bottom: 1px solid;
+}
+
+table > thead > tr > th,
+table > thead > tr > td,
+table > tbody > tr > th,
+table > tbody > tr > td {
+	padding: 5px 10px;
+}
+
+table > tbody > tr + tr > td {
+	border-top: 1px solid;
+}
+
+blockquote {
+	margin: 0 7px 0 5px;
+	padding: 0 16px 0 10px;
+	border-left-width: 5px;
+	border-left-style: solid;
+}
+
+code {
+	font-family: Menlo, Monaco, Consolas, "Droid Sans Mono", "Courier New", monospace, "Droid Sans Fallback";
+	font-size: 1em;
+	line-height: 1.357em;
+}
+
+body.wordWrap pre {
+	white-space: pre-wrap;
+}
+
+pre:not(.hljs),
+pre.hljs code > div {
+	padding: 16px;
+	border-radius: 3px;
+	overflow: auto;
+}
+
+pre code {
+	color: var(--vscode-editor-foreground);
+	tab-size: 4;
+}
+
+/** Theming */
+
+.vscode-light pre {
+	background-color: rgba(220, 220, 220, 0.4);
+}
+
+.vscode-dark pre {
+	background-color: rgba(10, 10, 10, 0.4);
+}
+
+.vscode-high-contrast pre {
+	background-color: rgb(0, 0, 0);
+}
+
+.vscode-high-contrast h1 {
+	border-color: rgb(0, 0, 0);
+}
+
+.vscode-light table > thead > tr > th {
+	border-color: rgba(0, 0, 0, 0.69);
+}
+
+.vscode-dark table > thead > tr > th {
+	border-color: rgba(255, 255, 255, 0.69);
+}
+
+.vscode-light h1,
+.vscode-light hr,
+.vscode-light table > tbody > tr + tr > td {
+	border-color: rgba(0, 0, 0, 0.18);
+}
+
+.vscode-dark h1,
+.vscode-dark hr,
+.vscode-dark table > tbody > tr + tr > td {
+	border-color: rgba(255, 255, 255, 0.18);
+}
+
+</style>
+
+<style>
+/* Tomorrow Theme */
+/* http://jmblog.github.com/color-themes-for-google-code-highlightjs */
+/* Original theme - https://github.com/chriskempson/tomorrow-theme */
+
+/* Tomorrow Comment */
+.hljs-comment,
+.hljs-quote {
+	color: #8e908c;
+}
+
+/* Tomorrow Red */
+.hljs-variable,
+.hljs-template-variable,
+.hljs-tag,
+.hljs-name,
+.hljs-selector-id,
+.hljs-selector-class,
+.hljs-regexp,
+.hljs-deletion {
+	color: #c82829;
+}
+
+/* Tomorrow Orange */
+.hljs-number,
+.hljs-built_in,
+.hljs-builtin-name,
+.hljs-literal,
+.hljs-type,
+.hljs-params,
+.hljs-meta,
+.hljs-link {
+	color: #f5871f;
+}
+
+/* Tomorrow Yellow */
+.hljs-attribute {
+	color: #eab700;
+}
+
+/* Tomorrow Green */
+.hljs-string,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-addition {
+	color: #718c00;
+}
+
+/* Tomorrow Blue */
+.hljs-title,
+.hljs-section {
+	color: #4271ae;
+}
+
+/* Tomorrow Purple */
+.hljs-keyword,
+.hljs-selector-tag {
+	color: #8959a8;
+}
+
+.hljs {
+	display: block;
+	overflow-x: auto;
+	color: #4d4d4c;
+	padding: 0.5em;
+}
+
+.hljs-emphasis {
+	font-style: italic;
+}
+
+.hljs-strong {
+	font-weight: bold;
+}
+</style>
+
+<style>
+/*
+ * Markdown PDF CSS
+ */
+
+ body {
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", "Ubuntu", "Droid Sans", sans-serif, "Meiryo";
+	padding: 0 12px;
+}
+
+pre {
+	background-color: #f8f8f8;
+	border: 1px solid #cccccc;
+	border-radius: 3px;
+	overflow-x: auto;
+	white-space: pre-wrap;
+	overflow-wrap: break-word;
+}
+
+pre:not(.hljs) {
+	padding: 23px;
+	line-height: 19px;
+}
+
+blockquote {
+	background: rgba(127, 127, 127, 0.1);
+	border-color: rgba(0, 122, 204, 0.5);
+}
+
+.emoji {
+	height: 1.4em;
+}
+
+code {
+	font-size: 14px;
+	line-height: 19px;
+}
+
+/* for inline code */
+:not(pre):not(.hljs) > code {
+	color: #C9AE75; /* Change the old color so it seems less like an error */
+	font-size: inherit;
+}
+
+/* Page Break : use <div class="page"/> to insert page break
+-------------------------------------------------------- */
+.page {
+	page-break-after: always;
+}
+
+</style>
+
+<script src="https://unpkg.com/mermaid/dist/mermaid.min.js"></script>
+</head>
+<body>
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: document.body.classList.contains('vscode-dark') || document.body.classList.contains('vscode-high-contrast')
+          ? 'dark'
+          : 'default'
+    });
+  </script>
+<h1 id="%E6%9C%88%E5%85%89%E5%AE%9D%E7%9B%92-%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C">月光宝盒 使用手册</h1>
+<p>欢迎使用月光宝盒！本产品可以让您通过打开/关闭盒盖来控制电脑上的视频播放，为您带来独特的互动体验。</p>
+<hr>
+<h2 id="%E7%9B%AE%E5%BD%95">目录</h2>
+<ol>
+<li><a href="#%E4%BA%A7%E5%93%81%E7%BB%84%E6%88%90">产品组成</a></li>
+<li><a href="#%E5%85%85%E7%94%B5%E8%AF%B4%E6%98%8E">充电说明</a></li>
+<li><a href="#%E4%BD%BF%E7%94%A8%E5%89%8D%E5%87%86%E5%A4%87">使用前准备</a></li>
+<li><a href="#%E8%AF%A6%E7%BB%86%E4%BD%BF%E7%94%A8%E6%AD%A5%E9%AA%A4">详细使用步骤</a></li>
+<li><a href="#%E6%8C%87%E7%A4%BA%E7%81%AF%E8%AF%B4%E6%98%8E">指示灯说明</a></li>
+<li><a href="#%E6%B3%A8%E6%84%8F%E4%BA%8B%E9%A1%B9">注意事项</a></li>
+</ol>
+<hr>
+<h2 id="%E4%BA%A7%E5%93%81%E7%BB%84%E6%88%90">产品组成</h2>
+<table>
+<thead>
+<tr>
+<th>部件</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>发射器</strong></td>
+<td>内置于月光宝盒中，带有内置充电电池</td>
+</tr>
+<tr>
+<td><strong>接收器</strong></td>
+<td>蓝色小方块，USB Type-C 接口</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="%E5%85%85%E7%94%B5%E8%AF%B4%E6%98%8E">充电说明</h2>
+<p>发射器内置可充电电池，使用前请确保电量充足。</p>
+<h3 id="%E5%85%85%E7%94%B5%E6%96%B9%E5%BC%8F">充电方式</h3>
+<ol>
+<li>找到发射器侧面的 <strong>USB Type-C 充电口</strong></li>
+<li>使用 <strong>USB Type-A 转 USB Type-C 充电线</strong> 连接电源进行充电</li>
+</ol>
+<p><img src="./assets/Charging.gif" alt="充电示意图"></p>
+<blockquote>
+<p><strong>提示</strong>：建议首次使用前将发射器充满电。</p>
+</blockquote>
+<hr>
+<h2 id="%E4%BD%BF%E7%94%A8%E5%89%8D%E5%87%86%E5%A4%87">使用前准备</h2>
+<p>在开始使用月光宝盒之前，您需要在电脑上安装并配置 VLC 播放器。</p>
+<h3 id="%E6%AD%A5%E9%AA%A4%E4%B8%80%E4%B8%8B%E8%BD%BD%E5%B9%B6%E5%AE%89%E8%A3%85-vlc-%E6%92%AD%E6%94%BE%E5%99%A8">步骤一：下载并安装 VLC 播放器</h3>
+<ol>
+<li>打开浏览器，访问 VLC 官方网站：<strong>https://www.videolan.org/vlc/</strong></li>
+<li>点击 <strong>「下载 VLC」</strong> 按钮</li>
+<li>下载完成后，运行安装程序并按提示完成安装</li>
+</ol>
+<p><img src="./assets/STEP3.1-Download-Install-VLC.png" alt="下载VLC"></p>
+<hr>
+<h3 id="%E6%AD%A5%E9%AA%A4%E4%BA%8C%E9%85%8D%E7%BD%AE-vlc-%E6%92%AD%E6%94%BE%E5%99%A8">步骤二：配置 VLC 播放器</h3>
+<p>为了获得最佳体验，需要关闭 VLC 的媒体标题显示功能。</p>
+<h4 id="21-%E6%89%93%E5%BC%80%E5%81%8F%E5%A5%BD%E8%AE%BE%E7%BD%AE">2.1 打开偏好设置</h4>
+<ol>
+<li>打开 VLC 播放器</li>
+<li>点击菜单栏的 <strong>「工具(T)」</strong></li>
+<li>选择 <strong>「偏好设置(P)」</strong>（快捷键：Ctrl+P）</li>
+</ol>
+<p><img src="./assets/STEP3.2.1-select-tools-Preferences.jpg" alt="打开偏好设置"></p>
+<hr>
+<h4 id="22-%E5%85%B3%E9%97%AD%E5%AA%92%E4%BD%93%E6%A0%87%E9%A2%98%E6%98%BE%E7%A4%BA">2.2 关闭媒体标题显示</h4>
+<ol>
+<li>在偏好设置窗口中，点击顶部的 <strong>「字幕 / OSD」</strong> 图标</li>
+<li>找到 <strong>「在视频开始播放时显示媒体标题」</strong> 选项</li>
+<li><strong>取消勾选</strong> 该选项</li>
+<li>点击右下角的 <strong>「保存」</strong> 按钮</li>
+</ol>
+<p><img src="./assets/STEP3.2.2-disable-Show-media-title-on-video-start.jpg" alt="关闭媒体标题显示"></p>
+<hr>
+<h3 id="%E6%AD%A5%E9%AA%A4%E4%B8%89%E5%8A%A0%E8%BD%BD%E8%A7%86%E9%A2%91%E6%96%87%E4%BB%B6">步骤三：加载视频文件</h3>
+<p>将您准备好的 <strong>MP4 视频文件</strong> 直接拖入 VLC 播放器窗口中。</p>
+<p><img src="./assets/STEP3.2.3-Drag-the-mp4-media-file-to-vlc.png" alt="拖入视频文件"></p>
+<blockquote>
+<p><strong>提示</strong>：视频加载后会自动开始播放，您可以先按空格键暂停，等待后续步骤。</p>
+</blockquote>
+<hr>
+<h2 id="%E8%AF%A6%E7%BB%86%E4%BD%BF%E7%94%A8%E6%AD%A5%E9%AA%A4">详细使用步骤</h2>
+<h3 id="%E7%AC%AC%E4%B8%80%E6%AD%A5%E6%8F%92%E5%85%A5%E6%8E%A5%E6%94%B6%E5%99%A8">第一步：插入接收器</h3>
+<p>将蓝色的接收器插入电脑的 <strong>USB Type-C 接口</strong>。</p>
+<p><img src="./assets/STEP1-plugin-receiver.gif" alt="插入接收器"></p>
+<p>插入后，接收器上的 <strong>黄色指示灯会开始闪烁</strong>，表示正在等待与发射器连接。</p>
+<hr>
+<h3 id="%E7%AC%AC%E4%BA%8C%E6%AD%A5%E5%BC%80%E5%90%AF%E5%8F%91%E5%B0%84%E5%99%A8%E7%94%B5%E6%BA%90">第二步：开启发射器电源</h3>
+<p>按下发射器上的 <strong>电源按钮</strong>，开启发射器。</p>
+<p><img src="./assets/STEP2-power-on-transmitter-and-connect-to-receiver.gif" alt="开启发射器"></p>
+<p>等待几秒钟，当接收器的 <strong>黄色指示灯从闪烁变为常亮</strong> 时，表示发射器与接收器已成功配对连接。</p>
+<hr>
+<h3 id="%E7%AC%AC%E4%B8%89%E6%AD%A5%E5%BC%80%E5%A7%8B%E4%BD%BF%E7%94%A8">第三步：开始使用</h3>
+<p>现在您可以开始使用月光宝盒了！</p>
+<ul>
+<li><strong>打开盒盖</strong> → 视频开始播放</li>
+<li><strong>关闭盒盖</strong> → 视频停止并重置到开头</li>
+</ul>
+<p><img src="./assets/STEP4-final-test-when-box-open-trigger-video-play-when-box-close-video-full-stop-reset.gif" alt="使用演示"></p>
+<hr>
+<h2 id="%E6%8C%87%E7%A4%BA%E7%81%AF%E8%AF%B4%E6%98%8E">指示灯说明</h2>
+<p>接收器上的黄色指示灯用于显示当前连接状态：</p>
+<table>
+<thead>
+<tr>
+<th>指示灯状态</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>🟡 <strong>黄灯闪烁</strong></td>
+<td>等待连接中，发射器尚未配对</td>
+</tr>
+<tr>
+<td>🟡 <strong>黄灯常亮</strong></td>
+<td>连接成功，发射器已与接收器配对完成</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="%E6%B3%A8%E6%84%8F%E4%BA%8B%E9%A1%B9">注意事项</h2>
+<ol>
+<li>
+<p><strong>充电线规格</strong>：请使用 USB Type-A 转 USB Type-C 充电线为发射器充电</p>
+</li>
+<li>
+<p><strong>节省电量</strong>：不使用时，请按下电源按钮关闭发射器，以延长电池使用时间</p>
+</li>
+<li>
+<p><strong>VLC 设置</strong>：请务必关闭「在视频开始播放时显示媒体标题」选项，否则每次播放视频时会显示文件名，影响观看体验</p>
+</li>
+<li>
+<p><strong>配对失败</strong>：如果接收器黄灯持续闪烁无法变为常亮，请尝试：</p>
+<ul>
+<li>确认发射器电源已开启</li>
+<li>确认发射器电量充足</li>
+<li>将接收器拔出后重新插入</li>
+<li>关闭发射器电源后重新开启</li>
+</ul>
+</li>
+<li>
+<p><strong>使用距离</strong>：请保持发射器与接收器在合理范围内使用，避免距离过远导致信号不稳定</p>
+</li>
+</ol>
+<hr>
+<h2 id="%E5%BF%AB%E9%80%9F%E5%8F%82%E8%80%83">快速参考</h2>
+<table>
+<thead>
+<tr>
+<th>操作</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>插入接收器</td>
+<td>黄灯闪烁（等待连接）</td>
+</tr>
+<tr>
+<td>开启发射器电源</td>
+<td>黄灯常亮（连接成功）</td>
+</tr>
+<tr>
+<td>打开盒盖</td>
+<td>视频播放</td>
+</tr>
+<tr>
+<td>关闭盒盖</td>
+<td>视频停止并重置</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<p>感谢您选择月光宝盒，祝您使用愉快！</p>
+
+</body>
+</html>
